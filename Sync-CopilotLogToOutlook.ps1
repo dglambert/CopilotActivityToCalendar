@@ -3,6 +3,9 @@
   Runs the full pipeline: export Copilot CLI and VS Code chat messages -> build calendar events -> import into Outlook.
 .PARAMETER From / To
   Local date range (default: today). A date-only -To includes that whole day.
+.PARAMETER LookbackDays
+  Catch-up mode: process the last N completed days (yesterday and the N-1 days before it; today is excluded).
+  Cannot be combined with -From/-To. Days already imported are skipped by the duplicate check.
 .PARAMETER OutDir
   Folder for the generated CSVs (default: the "output" folder next to this script).
 .PARAMETER Preview
@@ -27,6 +30,7 @@
 param(
     [datetime]$From = (Get-Date).Date,
     [datetime]$To = (Get-Date).Date,
+    [ValidateRange(1, 90)][int]$LookbackDays,
     [string]$OutDir = (Join-Path $PSScriptRoot 'output'),
     [switch]$Preview,
     [switch]$SkipImport,
@@ -39,6 +43,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($PSBoundParameters.ContainsKey('LookbackDays')) {
+    if ($PSBoundParameters.ContainsKey('From') -or $PSBoundParameters.ContainsKey('To')) { throw '-LookbackDays cannot be combined with -From/-To.' }
+    $From = (Get-Date).Date.AddDays(-$LookbackDays)
+    $To = (Get-Date).Date.AddDays(-1)
+}
 
 $transcribing = $false
 if (-not $NoLog) {

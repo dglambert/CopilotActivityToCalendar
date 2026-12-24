@@ -25,7 +25,7 @@ Sessions that overlap in time stay as separate events.
 | `Export-VSCodeChatMessages.ps1` | Exports VS Code chat messages from `%APPDATA%\Code\User\workspaceStorage\*\chatSessions` |
 | `Get-CopilotCalendarEvents.ps1` | Groups messages into 15-minute-slot events and writes an events CSV |
 | `Import-CopilotEventsToOutlook.ps1` | Creates Outlook appointments from an events CSV |
-| `Register-CopilotLogTask.ps1` | Registers (or removes) a daily Windows scheduled task that runs the sync for yesterday |
+| `Register-CopilotLogTask.ps1` | Registers (or removes) a daily Windows scheduled task that runs the sync for the last few completed days |
 
 Generated CSVs go to `output\` (git-ignored, since they contain chat text).
 
@@ -49,6 +49,7 @@ Always run with `-Preview` first and review the proposed events.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `-From`, `-To` | today | Local date range. A date-only `-To` includes that whole day |
+| `-LookbackDays` | none | Catch-up: last N completed days (excludes today). Can't be combined with `-From`/`-To` |
 | `-OutDir` | `.\output` | Where CSVs are written |
 | `-Sources` | `CLI,VSCode` | Chat histories to include |
 | `-Preview` | off | Run everything except creating appointments (`-WhatIf` on the import) |
@@ -74,14 +75,14 @@ Logs may contain chat session names, so `logs/` is gitignored.
 ## Automating with Task Scheduler
 
 ```powershell
-.\Register-CopilotLogTask.ps1                  # daily at 8:00 AM, for yesterday
+.\Register-CopilotLogTask.ps1                  # daily at 8:00 AM, last 3 completed days
 .\Register-CopilotLogTask.ps1 -Time 7:30am     # different time
 .\Register-CopilotLogTask.ps1 -WhatIf          # preview without registering
 .\Register-CopilotLogTask.ps1 -Unregister      # remove the task
 ```
 
 - Runs **every day of the week**, as the current user, **only while logged on** and not elevated. Outlook COM needs your interactive session, so "run whether user is logged on or not" will not work.
-- Syncs **yesterday** only. That day is complete, so re-runs don't produce growing/duplicate events.
+- Syncs the last **3 completed days** (`-LookbackDays 3`, adjustable at registration), never today. Completed days don't grow, and already-imported events are skipped, so re-runs are safe and days missed while the machine was off get caught up.
 - Uses "run as soon as possible after a missed start", so a sleeping or powered-off machine catches up. Only the previous day is covered, so a multi-day gap leaves earlier days unsynced; run those manually with `-From`/`-To`.
 - Outlook must be running (or startable) when the task fires.
 
