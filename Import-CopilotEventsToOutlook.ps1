@@ -43,7 +43,7 @@ while ($true) {
             $exe = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE' -ErrorAction SilentlyContinue).'(default)'
             if (-not $exe -or -not (Test-Path $exe)) { throw 'Classic Outlook is not installed or could not be located (the new Outlook app is not supported).' }
             Write-Host 'Outlook is not running; starting it...'
-            Start-Process $exe
+            Start-Process $exe -WindowStyle Minimized
             $launched = $true
         }
         if ((Get-Date) -ge $deadline) { throw "Outlook did not become available within $OutlookWaitSeconds seconds." }
