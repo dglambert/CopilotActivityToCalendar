@@ -55,6 +55,11 @@ Always run with `-Preview` first and review the proposed events.
 | `-SkipImport` | off | Stop after writing the CSVs |
 | `-ShowAs` | `Busy` | `Free`, `Tentative`, `Busy`, or `OutOfOffice` |
 | `-Category` | none | Outlook category to tag events with |
+| `-LogDir` | `.\logs` | Run logs (transcript, one `sync-yyyy-MM-dd.log` per day, appended). Errors are logged and the script exits non-zero |
+| `-LogRetentionDays` | `30` | Older logs are deleted |
+| `-NoLog` | off | Don't write a log file |
+
+Logs may contain chat session names, so `logs/` is gitignored.
 
 ### Individual scripts
 

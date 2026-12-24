@@ -11,7 +11,7 @@
 .PARAMETER Local
   Write timestamps in local time instead of UTC.
 .EXAMPLE
-  .\Export-CopilotMessages.ps1 -From (Get-Date).AddDays(-1) -To (Get-Date).AddDays(-1)   # yesterday
+  .\Export-CopilotMessages.ps1 -From (Get-Date).Date.AddDays(-1) -To (Get-Date).Date.AddDays(-1)   # yesterday
 #>
 param(
     [string]$OutFile = (Join-Path $HOME 'copilot-cli-messages.csv'),

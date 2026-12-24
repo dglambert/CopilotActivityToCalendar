@@ -36,7 +36,7 @@ if ($Unregister) {
 $script = Join-Path $PSScriptRoot 'Sync-CopilotLogToOutlook.ps1'
 if (-not (Test-Path $script)) { throw "Not found: $script" }
 
-$command = "& '$script' -From (Get-Date).AddDays(-1) -To (Get-Date).AddDays(-1)"
+$command = "& '$script' -From (Get-Date).Date.AddDays(-1) -To (Get-Date).Date.AddDays(-1)"
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
     -Argument "-NoProfile -ExecutionPolicy Bypass -Command `"$command`"" `
     -WorkingDirectory $PSScriptRoot
