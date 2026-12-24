@@ -25,13 +25,14 @@ Sessions that overlap in time stay as separate events.
 | `Export-VSCodeChatMessages.ps1` | Exports VS Code chat messages from `%APPDATA%\Code\User\workspaceStorage\*\chatSessions` |
 | `Get-CopilotCalendarEvents.ps1` | Groups messages into 15-minute-slot events and writes an events CSV |
 | `Import-CopilotEventsToOutlook.ps1` | Creates Outlook appointments from an events CSV |
+| `Register-CopilotLogTask.ps1` | Registers (or removes) a daily Windows scheduled task that runs the sync for yesterday |
 
 Generated CSVs go to `output\` (git-ignored, since they contain chat text).
 
 ## Quick start
 
 ```powershell
-cd C:\Users\dgleason\source\repos\CopilotActivityToCalendar
+cd <path-to>\CopilotActivityToCalendar
 
 .\Sync-CopilotLogToOutlook.ps1 -Preview                    # today, dry run (nothing created)
 .\Sync-CopilotLogToOutlook.ps1                             # today, create events
@@ -64,6 +65,20 @@ Always run with `-Preview` first and review the proposed events.
 ## Event titles
 
 `<session name> - Copilot CLI Chat` or `<session name> - VS Code Chat`. Session names are the auto-generated session summaries (CLI) or chat titles (VS Code).
+
+## Automating with Task Scheduler
+
+```powershell
+.\Register-CopilotLogTask.ps1                  # daily at 8:00 AM, for yesterday
+.\Register-CopilotLogTask.ps1 -Time 7:30am     # different time
+.\Register-CopilotLogTask.ps1 -WhatIf          # preview without registering
+.\Register-CopilotLogTask.ps1 -Unregister      # remove the task
+```
+
+- Runs **every day of the week**, as the current user, **only while logged on** and not elevated. Outlook COM needs your interactive session, so "run whether user is logged on or not" will not work.
+- Syncs **yesterday** only. That day is complete, so re-runs don't produce growing/duplicate events.
+- Uses "run as soon as possible after a missed start", so a sleeping or powered-off machine catches up. Only the previous day is covered, so a multi-day gap leaves earlier days unsynced; run those manually with `-From`/`-To`.
+- Outlook must be running (or startable) when the task fires.
 
 ## Notes and limitations
 
