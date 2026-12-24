@@ -66,7 +66,7 @@ Logs may contain chat session names, so `logs/` is gitignored.
 
 - `Export-*`: `-OutFile`, `-From`, `-To`, `-Local` (local-time timestamps instead of UTC). `Export-VSCodeChatMessages.ps1` also has `-Insiders`.
 - `Get-CopilotCalendarEvents.ps1`: `-From`, `-To`, `-OutFile`, `-SlotMinutes` (default 15), `-Sources`.
-- `Import-CopilotEventsToOutlook.ps1`: `-CsvPath` (required), `-ShowAs`, `-Category`, `-WhatIf`.
+- `Import-CopilotEventsToOutlook.ps1`: `-CsvPath` (required), `-ShowAs`, `-Category`, `-OutlookWaitSeconds` (default 120), `-WhatIf`. If Outlook isn't running it is started and waited for; if it never becomes ready the script fails with a logged error (the next scheduled run catches up via `-LookbackDays`).
 
 ## Event titles
 

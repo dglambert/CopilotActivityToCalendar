@@ -10,6 +10,9 @@
   Calendar availability for the created events (default Busy).
 .PARAMETER Category
   Optional Outlook category to tag created events with.
+.PARAMETER OutlookWaitSeconds
+  If Outlook isn't running it is started, and this is how long to wait for it to become ready (default 120).
+  The script fails with a clear error if it doesn't.
 .EXAMPLE
   .\Import-CopilotEventsToOutlook.ps1 -CsvPath .\copilot-calendar-events-2026-12-18.csv -WhatIf
 #>
@@ -17,14 +20,36 @@
 param(
     [Parameter(Mandatory)][string]$CsvPath,
     [ValidateSet('Free', 'Tentative', 'Busy', 'OutOfOffice')][string]$ShowAs = 'Busy',
-    [string]$Category
+    [string]$Category,
+    [ValidateRange(10, 600)][int]$OutlookWaitSeconds = 120
 )
 
 if (-not (Test-Path $CsvPath)) { throw "CSV not found: $CsvPath" }
 $rows = Import-Csv $CsvPath
 if (-not $rows) { 'CSV has no rows.'; return }
 
-$outlook = New-Object -ComObject Outlook.Application
+$outlook = $null
+$deadline = (Get-Date).AddSeconds($OutlookWaitSeconds)
+$launched = $false
+while ($true) {
+    try {
+        $outlook = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application')
+        $null = $outlook.Session.GetDefaultFolder(9)   # throws until the profile is loaded
+        break
+    }
+    catch {
+        $outlook = $null
+        if (-not $launched) {
+            $exe = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE' -ErrorAction SilentlyContinue).'(default)'
+            if (-not $exe -or -not (Test-Path $exe)) { throw 'Classic Outlook is not installed or could not be located (the new Outlook app is not supported).' }
+            Write-Host 'Outlook is not running; starting it...'
+            Start-Process $exe
+            $launched = $true
+        }
+        if ((Get-Date) -ge $deadline) { throw "Outlook did not become available within $OutlookWaitSeconds seconds." }
+        Start-Sleep -Seconds 5
+    }
+}
 $calendar = $outlook.Session.GetDefaultFolder(9)   # olFolderCalendar
 $busy = @{ Free = 0; Tentative = 1; Busy = 2; OutOfOffice = 3 }
 
