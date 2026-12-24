@@ -22,6 +22,8 @@
   Delete logs older than this many days (default 30).
 .PARAMETER NoLog
   Don't write a log file.
+.PARAMETER Notify
+  Show a popup when the run ends (summary on success, error on failure). Stays open until dismissed.
 .EXAMPLE
   .\Sync-CopilotLogToOutlook.ps1 -Preview
 .EXAMPLE
@@ -39,10 +41,12 @@ param(
     [string]$Category,
     [string]$LogDir = (Join-Path $PSScriptRoot 'logs'),
     [int]$LogRetentionDays = 30,
-    [switch]$NoLog
+    [switch]$NoLog,
+    [switch]$Notify
 )
 
 $ErrorActionPreference = 'Stop'
+$summary = $null; $failure = $null
 
 if ($PSBoundParameters.ContainsKey('LookbackDays')) {
     if ($PSBoundParameters.ContainsKey('From') -or $PSBoundParameters.ContainsKey('To')) { throw '-LookbackDays cannot be combined with -From/-To.' }
@@ -81,21 +85,37 @@ try {
     Write-Host "`n[2/3] Building calendar events" -ForegroundColor Cyan
     & (Join-Path $PSScriptRoot 'Get-CopilotCalendarEvents.ps1') -OutFile $eventsCsv -From $From -To $To -Sources $Sources
 
-    if ($SkipImport) { Write-Host "`nSkipping Outlook import. Events CSV: $eventsCsv"; return }
-    if (-not (Import-Csv $eventsCsv)) { Write-Host "`nNo events in range; nothing to import."; return }
+    if ($SkipImport) { $summary = "CSVs written (import skipped)."; Write-Host "`nSkipping Outlook import. Events CSV: $eventsCsv"; return }
+    $eventRows = @(Import-Csv $eventsCsv)
+    if (-not $eventRows) { $summary = 'No Copilot activity found; nothing to import.'; Write-Host "`nNo events in range; nothing to import."; return }
 
     Write-Host "`n[3/3] Importing into Outlook$(if ($Preview) { ' (preview only)' })" -ForegroundColor Cyan
     $importArgs = @{ CsvPath = $eventsCsv; ShowAs = $ShowAs }
     if ($Category) { $importArgs.Category = $Category }
     if ($Preview) { $importArgs.WhatIf = $true }
-    & (Join-Path $PSScriptRoot 'Import-CopilotEventsToOutlook.ps1') @importArgs
+    $importOut = & (Join-Path $PSScriptRoot 'Import-CopilotEventsToOutlook.ps1') @importArgs
+    $importOut | ForEach-Object { Write-Host $_ }
+    $counts = ($importOut | Where-Object { $_ -is [string] -and $_ -like 'Created:*' } | Select-Object -Last 1)
+    $summary = "$($eventRows.Count) event(s) found. $counts$(if ($Preview) { ' (preview: nothing created)' })"
     Write-Host "=== Run finished OK $(Get-Date -Format 'HH:mm:ss') ==="
 }
 catch {
-    Write-Host "=== Run FAILED: $($_.Exception.Message)" -ForegroundColor Red
+    $failure = $_.Exception.Message
+    Write-Host "=== Run FAILED: $failure" -ForegroundColor Red
     Write-Host $_.ScriptStackTrace
     throw
 }
 finally {
     if ($transcribing) { Stop-Transcript | Out-Null }
+    if ($Notify) {
+        $logHint = if ($transcribing) { "`n`nLog: $(Join-Path $LogDir "sync-$(Get-Date -Format 'yyyy-MM-dd').log")" } else { '' }
+        $range = "$($From.ToString('yyyy-MM-dd')) to $($To.ToString('yyyy-MM-dd'))"
+        try {
+            $shell = New-Object -ComObject WScript.Shell
+            # 0x1000 = always on top; 0x10 = error icon, 0x40 = information icon. Stays open until dismissed.
+            if ($failure) { $null = $shell.Popup("Copilot log sync FAILED ($range)`n`n$failure$logHint", 0, 'Copilot Log to Outlook - FAILED', 0x1010) }
+            else { $null = $shell.Popup("Copilot log sync completed ($range)`n`n$summary$logHint", 0, 'Copilot Log to Outlook', 0x1040) }
+        }
+        catch { Write-Warning "Could not show notification: $($_.Exception.Message)" }
+    }
 }

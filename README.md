@@ -59,6 +59,7 @@ Always run with `-Preview` first and review the proposed events.
 | `-LogDir` | `.\logs` | Run logs (transcript, one `sync-yyyy-MM-dd.log` per day, appended). Errors are logged and the script exits non-zero |
 | `-LogRetentionDays` | `30` | Older logs are deleted |
 | `-NoLog` | off | Don't write a log file |
+| `-Notify` | off | Popup when the run ends: a summary on success, the error on failure. Stays open until dismissed (the scheduled task uses it) |
 
 Logs may contain chat session names, so `logs/` is gitignored.
 
