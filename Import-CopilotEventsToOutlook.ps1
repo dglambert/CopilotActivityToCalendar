@@ -39,7 +39,8 @@ while ($true) {
     }
     catch {
         $outlook = $null
-        if (-not $launched) {
+        # Only launch if no Outlook process exists; a running-but-not-ready Outlook (starting up, session locked) is just waited on
+        if (-not $launched -and -not (Get-Process OUTLOOK -ErrorAction SilentlyContinue)) {
             $exe = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE' -ErrorAction SilentlyContinue).'(default)'
             if (-not $exe -or -not (Test-Path $exe)) { throw 'Classic Outlook is not installed or could not be located (the new Outlook app is not supported).' }
             Write-Host 'Outlook is not running; starting it...'

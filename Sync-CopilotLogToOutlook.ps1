@@ -42,7 +42,8 @@ param(
     [string]$LogDir = (Join-Path $PSScriptRoot 'logs'),
     [int]$LogRetentionDays = 30,
     [switch]$NoLog,
-    [switch]$Notify
+    [switch]$Notify,
+    [int]$MaxLockWaitMinutes = 720
 )
 
 $ErrorActionPreference = 'Stop'
@@ -67,6 +68,16 @@ if (-not $NoLog) {
 try {
     Write-Host "=== Run started $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') | range $($From.ToString('yyyy-MM-dd')) to $($To.ToString('yyyy-MM-dd')) | sources $($Sources -join ',')$(if ($Preview) { ' | PREVIEW' })$(if ($SkipImport) { ' | SKIP IMPORT' }) ==="
     if ($From -gt $To) { throw '-From must not be later than -To.' }
+
+    # LogonUI.exe runs while the workstation is locked; Outlook can't start properly then
+    $lockDeadline = (Get-Date).AddMinutes($MaxLockWaitMinutes)
+    $wasLocked = [bool](Get-Process LogonUI -ErrorAction SilentlyContinue)
+    if ($wasLocked) { Write-Host 'Workstation is locked; waiting for unlock...' }
+    while (Get-Process LogonUI -ErrorAction SilentlyContinue) {
+        if ((Get-Date) -ge $lockDeadline) { throw "Workstation stayed locked for $MaxLockWaitMinutes minutes." }
+        Start-Sleep -Seconds 15
+    }
+    if ($wasLocked) { Write-Host 'Unlocked.'; Start-Sleep -Seconds 20 }   # let the desktop settle
     if (-not (Test-Path $OutDir)) { New-Item $OutDir -ItemType Directory | Out-Null }
 
     $label = if ($From.Date -eq $To.Date) { $From.ToString('yyyy-MM-dd') } else { "$($From.ToString('yyyy-MM-dd'))_to_$($To.ToString('yyyy-MM-dd'))" }
