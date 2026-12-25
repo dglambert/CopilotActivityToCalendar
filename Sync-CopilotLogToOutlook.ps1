@@ -75,9 +75,9 @@ try {
     if ($wasLocked) { Write-Host 'Workstation is locked; waiting for unlock...' }
     while (Get-Process LogonUI -ErrorAction SilentlyContinue) {
         if ((Get-Date) -ge $lockDeadline) { throw "Workstation stayed locked for $MaxLockWaitMinutes minutes." }
-        Start-Sleep -Seconds 15
+        Start-Sleep -Seconds 2
     }
-    if ($wasLocked) { Write-Host 'Unlocked.'; Start-Sleep -Seconds 20 }   # let the desktop settle
+    if ($wasLocked) { Write-Host 'Unlocked.'; Start-Sleep -Seconds 3 }   # brief settle; the Outlook step retries on its own
     if (-not (Test-Path $OutDir)) { New-Item $OutDir -ItemType Directory | Out-Null }
 
     $label = if ($From.Date -eq $To.Date) { $From.ToString('yyyy-MM-dd') } else { "$($From.ToString('yyyy-MM-dd'))_to_$($To.ToString('yyyy-MM-dd'))" }
