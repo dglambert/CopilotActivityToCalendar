@@ -33,8 +33,7 @@ $deadline = (Get-Date).AddSeconds($OutlookWaitSeconds)
 $launched = $false
 while ($true) {
     try {
-        $outlook = try { [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') }
-                   catch { New-Object -ComObject Outlook.Application }   # GetActiveObject can fail (MK_E_UNAVAILABLE) in scheduled-task context
+        $outlook = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application')
         $null = $outlook.Session.GetDefaultFolder(9)   # throws until the profile is loaded
         break
     }
