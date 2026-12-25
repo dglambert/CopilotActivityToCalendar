@@ -33,12 +33,14 @@ $deadline = (Get-Date).AddSeconds($OutlookWaitSeconds)
 $launched = $false
 while ($true) {
     try {
-        $outlook = [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application')
+        $outlook = try { [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application') }
+                   catch { New-Object -ComObject Outlook.Application }   # GetActiveObject can fail (MK_E_UNAVAILABLE) in scheduled-task context
         $null = $outlook.Session.GetDefaultFolder(9)   # throws until the profile is loaded
         break
     }
     catch {
         $outlook = $null
+        $lastError = $_.Exception.Message
         # Only launch if no Outlook process exists; a running-but-not-ready Outlook (starting up, session locked) is just waited on
         if (-not $launched -and -not (Get-Process OUTLOOK -ErrorAction SilentlyContinue)) {
             $exe = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\OUTLOOK.EXE' -ErrorAction SilentlyContinue).'(default)'
@@ -47,7 +49,8 @@ while ($true) {
             Start-Process $exe -WindowStyle Minimized
             $launched = $true
         }
-        if ((Get-Date) -ge $deadline) { throw "Outlook did not become available within $OutlookWaitSeconds seconds." }
+        if ((Get-Date) -ge $deadline) { throw "Outlook did not become available within $OutlookWaitSeconds seconds. Last error: $lastError (Outlook process running: $([bool](Get-Process OUTLOOK -ErrorAction SilentlyContinue)))" }
+        Write-Host "Waiting for Outlook: $lastError"
         Start-Sleep -Seconds 5
     }
 }
